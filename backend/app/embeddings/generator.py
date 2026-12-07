@@ -52,11 +52,11 @@ def generate_embedding(text: str) -> list:
         if PROVIDER == "gemini":
             client = get_gemini_client()
             response = client.embed_content(
-                model="models/text-embedding-004",
+                model="models/gemini-embedding-001",
                 content=text,
                 task_type="retrieval_document"
             )
-            return response['embedding'][0]
+            return response['embedding']
             
         elif PROVIDER == "openai":
             client = get_openai_client()

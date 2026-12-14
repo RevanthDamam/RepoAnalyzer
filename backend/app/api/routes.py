@@ -102,12 +102,8 @@ def require_repo(repo_id: int, session_id: str, db: Session) -> Repository:
     return repo
 
 def generate_architecture_flow(repo_name: str, file_paths: list[str], tech_stack: dict) -> str:
-    """Generates a Mermaid flowchart TD diagram describing how the project works."""
+    """Generates a Mermaid flowchart TD diagram describing how the project works using Gemini."""
     try:
-        from ..rag.agents import get_groq_client, GROQ_MODEL
-        client = get_groq_client()
-        if not client:
-            return ""
         files_sample = "\n".join(file_paths[:100])
         prompt = f"""You are a senior software architect.
 Given the repository "{repo_name}", its detected technologies: {tech_stack}, and its file paths:
@@ -121,13 +117,27 @@ Rules:
 4. Use labeled arrows showing data/control flow, e.g. `UI -->|calls API| API`.
 5. Keep it concise (10-18 nodes max) so it is easy to read."""
 
-        resp = client.chat.completions.create(
-            model=GROQ_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.2,
-            max_tokens=1200,
-        )
-        raw = (resp.choices[0].message.content or "").strip()
+        raw = ""
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        if gemini_key:
+            import google.generativeai as genai  # type: ignore
+            genai.configure(api_key=gemini_key)
+            model = genai.GenerativeModel("gemini-2.0-flash")
+            resp = model.generate_content(prompt)
+            raw = (resp.text or "").strip()
+        else:
+            from ..rag.agents import get_groq_client, GROQ_MODEL
+            client = get_groq_client()
+            if not client:
+                return ""
+            resp = client.chat.completions.create(
+                model=GROQ_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.2,
+                max_tokens=1200,
+            )
+            raw = (resp.choices[0].message.content or "").strip()
+
         # Strip markdown fences if the model included them
         if raw.startswith("```"):
             lines = raw.splitlines()

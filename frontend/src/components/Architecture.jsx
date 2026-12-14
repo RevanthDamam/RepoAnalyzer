@@ -7,6 +7,7 @@ import {
   X, Folder, FolderOpen, FileCode, FileText, File, RefreshCw, Code
 } from 'lucide-react';
 import { getBriefExplanation } from '../utils/fileExplanation';
+import { apiFetch } from '../utils/api';
 
 // ----- Semantic Folder Icons Helper -----
 const getFolderIcon = (path) => {
@@ -59,92 +60,149 @@ const getFolderExplanation = (folderPath, filesCount, totalLoc) => {
 };
 
 
-// ----- Dynamic Hierarchy Layout Calculator -----
-// Follows all 10 rules:
-// - Roots is top node. Folders are rounded rectangles.
-// - Folders with only files get one combined list box.
-// - Folders with both get child folder nodes and a separate grouped Files box.
-const computeTreeLayout = (files, repoName) => {
+// ----- Architectural Flow Layer Classifier -----
+const FLOW_LAYERS = [
+  {
+    key: 'entry_ui',
+    label: '1. Entry & UI',
+    desc: 'Application entry points, pages, and UI components where user/system execution begins.',
+  },
+  {
+    key: 'api_routes',
+    label: '2. API & Routes',
+    desc: 'HTTP endpoints, route handlers, and controllers that receive and validate requests.',
+  },
+  {
+    key: 'core_services',
+    label: '3. Core & Services',
+    desc: 'Business logic, analysis pipelines, workers, and shared utilities.',
+  },
+  {
+    key: 'data_models',
+    label: '4. Data & Models',
+    desc: 'Database connections, ORM models, schemas, and persistence layers.',
+  },
+  {
+    key: 'config_infra',
+    label: '5. Config & Infra',
+    desc: 'Environment configs, dependency manifests, build files, and documentation.',
+  },
+];
+
+const classifyFileLayer = (file, routePaths) => {
+  const p = (file.path || '').toLowerCase();
+  const name = (file.filename || '').toLowerCase();
+  const ext = (file.extension || '').toLowerCase();
+
+  if (
+    routePaths.has(file.path) ||
+    p.includes('/routes') ||
+    p.includes('/api/') ||
+    p.includes('controller') ||
+    p.includes('endpoint')
+  ) {
+    return 'api_routes';
+  }
+  if (
+    name === 'main.py' ||
+    name === 'app.py' ||
+    name === 'server.js' ||
+    name === 'index.js' ||
+    name === 'index.ts' ||
+    name === 'app.jsx' ||
+    name === 'app.tsx' ||
+    p.includes('/components/') ||
+    p.includes('/pages/') ||
+    p.includes('/views/') ||
+    ext === '.html'
+  ) {
+    return 'entry_ui';
+  }
+  if (
+    p.includes('/database/') ||
+    p.includes('/models/') ||
+    p.includes('/schema') ||
+    p.includes('/migrations/') ||
+    name.includes('model') ||
+    name.includes('schema') ||
+    name === 'connection.py'
+  ) {
+    return 'data_models';
+  }
+  if (
+    ['.json', '.lock', '.toml', '.yml', '.yaml', '.md', '.txt', '.env'].includes(ext) ||
+    name.includes('config') ||
+    name.includes('docker') ||
+    name === 'requirements.txt' ||
+    name === 'vercel.json'
+  ) {
+    return 'config_infra';
+  }
+  return 'core_services';
+};
+
+// ----- Dynamic Architectural Flow Tree Layout -----
+const computeTreeLayout = (files, repoName, archData) => {
   if (!files || files.length === 0) {
     return { nodes: [], links: [], svgW: 1000, svgH: 500 };
   }
 
-  // 1. Build directory tree structure
-  const root = { name: repoName, path: '', isFolder: true, files: [], subfolders: {} };
+  const routePaths = new Set((archData?.routes || []).map(r => r.path));
+  const layerBuckets = {};
+  FLOW_LAYERS.forEach(l => {
+    layerBuckets[l.key] = [];
+  });
+
   files.forEach(file => {
-    const parts = file.path.split('/');
-    let current = root;
-    parts.forEach((part, index) => {
-      const isFile = index === parts.length - 1;
-      if (isFile) {
-        current.files.push(file);
-      } else {
-        if (!current.subfolders[part]) {
-          current.subfolders[part] = {
-            name: part,
-            path: parts.slice(0, index + 1).join('/'),
-            isFolder: true,
-            files: [],
-            subfolders: {}
-          };
-        }
-        current = current.subfolders[part];
-      }
-    });
+    const layerKey = classifyFileLayer(file, routePaths);
+    layerBuckets[layerKey].push(file);
   });
 
   const nodes = [];
   const links = [];
 
-  // 2. Generate tree nodes (folders and grouped files)
-  const generateNodes = (treeNode, parentNode = null) => {
-    const nodeId = treeNode.path ? `folder_${treeNode.path.replace(/\//g, '_')}` : 'root';
-    
-    const totalLoc = treeNode.files.reduce((sum, f) => sum + (f.lines_of_code || 0), 0);
-    const folderNode = {
-      id: nodeId,
-      label: treeNode.name,
-      path: treeNode.path,
+  const rootNode = {
+    id: 'root',
+    label: repoName,
+    path: '',
+    type: 'folder',
+    children: [],
+    files: [],
+    desc: `Execution & data-flow architecture of ${repoName} (${files.length} files).`,
+  };
+  nodes.push(rootNode);
+
+  FLOW_LAYERS.forEach(layer => {
+    const layerFiles = layerBuckets[layer.key];
+    if (!layerFiles || layerFiles.length === 0) return;
+
+    const totalLoc = layerFiles.reduce((sum, f) => sum + (f.lines_of_code || 0), 0);
+    const layerNode = {
+      id: `layer_${layer.key}`,
+      label: layer.label,
+      path: layer.key,
       type: 'folder',
       children: [],
-      files: treeNode.files,
-      desc: treeNode.path 
-        ? getFolderExplanation(treeNode.path, treeNode.files.length, totalLoc) 
-        : `Root directory of ${repoName} workspace.`
+      files: layerFiles,
+      desc: `${layer.desc} (${layerFiles.length} files, ${totalLoc} LOC)`,
     };
-    nodes.push(folderNode);
+    nodes.push(layerNode);
+    links.push({ from: rootNode.id, to: layerNode.id });
+    rootNode.children.push(layerNode);
 
-    if (parentNode) {
-      links.push({ from: parentNode.id, to: folderNode.id });
-      parentNode.children.push(folderNode);
-    }
-
-    const subfolders = Object.values(treeNode.subfolders);
-    subfolders.sort((a, b) => a.name.localeCompare(b.name));
-    
-    // Traverse subfolders
-    subfolders.forEach(sub => {
-      generateNodes(sub, folderNode);
-    });
-
-    // If there are files inside this folder, create ONE grouped files box node under it
-    if (treeNode.files && treeNode.files.length > 0) {
-      const filesNodeId = `files_${nodeId}`;
-      const filesNode = {
-        id: filesNodeId,
-        label: 'Files',
-        parentId: nodeId,
-        type: 'files_box',
-        files: treeNode.files,
-        desc: `Files in folder "${treeNode.path || 'root'}"`
-      };
-      nodes.push(filesNode);
-      links.push({ from: folderNode.id, to: filesNodeId });
-      folderNode.children.push(filesNode);
-    }
-  };
-
-  generateNodes(root);
+    const filesNodeId = `files_${layerNode.id}`;
+    const filesNode = {
+      id: filesNodeId,
+      label: 'Modules',
+      parentId: layerNode.id,
+      type: 'files_box',
+      files: layerFiles,
+      desc: `${layer.label} modules`,
+    };
+    nodes.push(filesNode);
+    links.push({ from: layerNode.id, to: filesNodeId });
+    layerNode.children.push(filesNode);
+  });
 
   // 3. Post-order traversal to compute subtree widths
   const computeSubtreeWidth = (node) => {
@@ -206,6 +264,18 @@ export const Architecture = ({
   const [hoveredNode, setHoveredNode] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [transform, setTransform] = useState({ x: 50, y: 40, scale: 0.85 });
+  const [archData, setArchData] = useState(null);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    apiFetch(`/api/repositories/${repoId}/architecture`)
+      .then(data => {
+        if (!cancelled) setArchData(data);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [repoId]);
 
   const isPanning = useRef(false);
   const lastMouse = useRef({ x: 0, y: 0 });
@@ -218,10 +288,10 @@ export const Architecture = ({
     return files && files[0] ? files[0].path.split('/')[0] : 'PdfSplitter';
   }, [files]);
 
-  // ── Compute Tree Layout dynamically based on exact directory tree rules ──
+  // ── Compute Architectural Flow Tree Layout ──
   const { nodes, links, svgW, svgH } = useMemo(() => {
-    return computeTreeLayout(files, repoName);
-  }, [files, repoName]);
+    return computeTreeLayout(files, repoName, archData);
+  }, [files, repoName, archData]);
 
   const bezier = (x1, y1, x2, y2) => {
     const my = (y1 + y2) / 2;

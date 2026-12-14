@@ -458,11 +458,13 @@ def get_repo_architecture(
         
     routes = db.query(Symbol).filter(Symbol.repo_id == repo_id, Symbol.type == "route").all()
     classes = db.query(Symbol).filter(Symbol.repo_id == repo_id, Symbol.type == "class").all()
+    deps = db.query(Dependency).filter(Dependency.repo_id == repo_id).all()
     
     return {
         "folder_structure": repo.folder_structure,
         "routes": [{"name": r.name, "path": r.file.path if r.file else "unknown", "lines": f"{r.line_start}-{r.line_end}"} for r in routes],
-        "classes": [{"name": c.name, "path": c.file.path if c.file else "unknown", "lines": f"{c.line_start}-{c.line_end}"} for c in classes]
+        "classes": [{"name": c.name, "path": c.file.path if c.file else "unknown", "lines": f"{c.line_start}-{c.line_end}"} for c in classes],
+        "dependencies": [{"source": d.from_file_path, "target": d.to_file_path} for d in deps]
     }
 
 @router.get("/api/repositories/{repo_id}/dependencies")

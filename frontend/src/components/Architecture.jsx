@@ -60,196 +60,168 @@ const getFolderExplanation = (folderPath, filesCount, totalLoc) => {
 };
 
 
-// ----- Architectural Flow Layer Classifier -----
-const FLOW_LAYERS = [
-  {
-    key: 'entry_ui',
-    label: '1. Entry & UI',
-    desc: 'Application entry points, pages, and UI components where user/system execution begins.',
-  },
-  {
-    key: 'api_routes',
-    label: '2. API & Routes',
-    desc: 'HTTP endpoints, route handlers, and controllers that receive and validate requests.',
-  },
-  {
-    key: 'core_services',
-    label: '3. Core & Services',
-    desc: 'Business logic, analysis pipelines, workers, and shared utilities.',
-  },
-  {
-    key: 'data_models',
-    label: '4. Data & Models',
-    desc: 'Database connections, ORM models, schemas, and persistence layers.',
-  },
-  {
-    key: 'config_infra',
-    label: '5. Config & Infra',
-    desc: 'Environment configs, dependency manifests, build files, and documentation.',
-  },
+// ----- Subsystem Container Classifier (GitDiagram-style) -----
+const SUBSYSTEMS = [
+  { key: 'frontend_ui', label: 'FRONTEND WORKSPACE UI', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.08)', border: 'rgba(59, 130, 246, 0.35)' },
+  { key: 'api_entry', label: 'API ENTRY & ROUTES', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.08)', border: 'rgba(245, 158, 11, 0.35)' },
+  { key: 'core_analysis', label: 'CORE & STATIC ANALYSIS', color: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.35)' },
+  { key: 'ai_rag', label: 'AI, EMBEDDINGS & RAG', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.08)', border: 'rgba(236, 72, 153, 0.35)' },
+  { key: 'data_security', label: 'PERSISTENCE & SECURITY', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.08)', border: 'rgba(139, 92, 246, 0.35)' },
 ];
 
-const classifyFileLayer = (file, routePaths) => {
+const classifySubsystem = (file, routePaths) => {
   const p = (file.path || '').toLowerCase();
   const name = (file.filename || '').toLowerCase();
   const ext = (file.extension || '').toLowerCase();
 
   if (
-    routePaths.has(file.path) ||
-    p.includes('/routes') ||
-    p.includes('/api/') ||
-    p.includes('controller') ||
-    p.includes('endpoint')
+    p.includes('frontend/') ||
+    p.includes('/components/') ||
+    p.includes('/pages/') ||
+    ['.jsx', '.tsx', '.html', '.css'].includes(ext)
   ) {
-    return 'api_routes';
+    return 'frontend_ui';
   }
   if (
+    routePaths.has(file.path) ||
     name === 'main.py' ||
     name === 'app.py' ||
     name === 'server.js' ||
-    name === 'index.js' ||
-    name === 'index.ts' ||
-    name === 'app.jsx' ||
-    name === 'app.tsx' ||
-    p.includes('/components/') ||
-    p.includes('/pages/') ||
-    p.includes('/views/') ||
-    ext === '.html'
+    p.includes('/routes') ||
+    p.includes('/api/') ||
+    p.includes('controller')
   ) {
-    return 'entry_ui';
+    return 'api_entry';
+  }
+  if (
+    p.includes('embedding') ||
+    p.includes('rag') ||
+    p.includes('agent') ||
+    p.includes('llm') ||
+    p.includes('summar') ||
+    p.includes('prompt')
+  ) {
+    return 'ai_rag';
   }
   if (
     p.includes('/database/') ||
     p.includes('/models/') ||
-    p.includes('/schema') ||
-    p.includes('/migrations/') ||
+    p.includes('security') ||
+    p.includes('auth') ||
     name.includes('model') ||
     name.includes('schema') ||
     name === 'connection.py'
   ) {
-    return 'data_models';
+    return 'data_security';
   }
-  if (
-    ['.json', '.lock', '.toml', '.yml', '.yaml', '.md', '.txt', '.env'].includes(ext) ||
-    name.includes('config') ||
-    name.includes('docker') ||
-    name === 'requirements.txt' ||
-    name === 'vercel.json'
-  ) {
-    return 'config_infra';
-  }
-  return 'core_services';
+  return 'core_analysis';
 };
 
-// ----- Dynamic Architectural Flow Tree Layout -----
+// ----- Dynamic GitDiagram-style System Flow Layout -----
 const computeTreeLayout = (files, repoName, archData) => {
   if (!files || files.length === 0) {
-    return { nodes: [], links: [], svgW: 1000, svgH: 500 };
+    return { nodes: [], links: [], containers: [], svgW: 1100, svgH: 700 };
   }
 
   const routePaths = new Set((archData?.routes || []).map(r => r.path));
-  const layerBuckets = {};
-  FLOW_LAYERS.forEach(l => {
-    layerBuckets[l.key] = [];
+  const buckets = {};
+  SUBSYSTEMS.forEach(s => { buckets[s.key] = []; });
+
+  // Filter to code/meaningful files so the diagram stays clean
+  const codeFiles = files.filter(f => {
+    const ext = (f.extension || '').toLowerCase();
+    return !['.lock', '.png', '.jpg', '.svg', '.ico'].includes(ext);
   });
 
-  files.forEach(file => {
-    const layerKey = classifyFileLayer(file, routePaths);
-    layerBuckets[layerKey].push(file);
+  codeFiles.forEach(file => {
+    buckets[classifySubsystem(file, routePaths)].push(file);
   });
 
+  const containers = [];
   const nodes = [];
-  const links = [];
+  const fileNodeMap = {};
 
-  const rootNode = {
-    id: 'root',
-    label: repoName,
-    path: '',
-    type: 'folder',
-    children: [],
-    files: [],
-    desc: `Execution & data-flow architecture of ${repoName} (${files.length} files).`,
-  };
-  nodes.push(rootNode);
+  const CARD_W = 170;
+  const CARD_H = 54;
+  const GAP_X = 24;
+  const GAP_Y = 24;
+  const PAD_X = 28;
+  const PAD_TOP = 44;
+  const PAD_BOTTOM = 24;
+  const MAX_COLS = 4;
 
-  FLOW_LAYERS.forEach(layer => {
-    const layerFiles = layerBuckets[layer.key];
-    if (!layerFiles || layerFiles.length === 0) return;
+  let currentY = 60;
+  let maxW = 1000;
 
-    const totalLoc = layerFiles.reduce((sum, f) => sum + (f.lines_of_code || 0), 0);
-    const layerNode = {
-      id: `layer_${layer.key}`,
-      label: layer.label,
-      path: layer.key,
-      type: 'folder',
-      children: [],
-      files: layerFiles,
-      desc: `${layer.desc} (${layerFiles.length} files, ${totalLoc} LOC)`,
-    };
-    nodes.push(layerNode);
-    links.push({ from: rootNode.id, to: layerNode.id });
-    rootNode.children.push(layerNode);
+  SUBSYSTEMS.forEach(sub => {
+    const subFiles = buckets[sub.key].slice(0, 12); // cap per container for readability
+    if (subFiles.length === 0) return;
 
-    const filesNodeId = `files_${layerNode.id}`;
-    const filesNode = {
-      id: filesNodeId,
-      label: 'Modules',
-      parentId: layerNode.id,
-      type: 'files_box',
-      files: layerFiles,
-      desc: `${layer.label} modules`,
-    };
-    nodes.push(filesNode);
-    links.push({ from: layerNode.id, to: filesNodeId });
-    layerNode.children.push(filesNode);
+    const cols = Math.min(MAX_COLS, subFiles.length);
+    const rows = Math.ceil(subFiles.length / cols);
+    const boxW = PAD_X * 2 + cols * CARD_W + (cols - 1) * GAP_X;
+    const boxH = PAD_TOP + rows * CARD_H + (rows - 1) * GAP_Y + PAD_BOTTOM;
+    const boxX = 60;
+    const boxY = currentY;
+
+    maxW = Math.max(maxW, boxX + boxW + 80);
+
+    containers.push({
+      id: `container_${sub.key}`,
+      label: sub.label,
+      x: boxX,
+      y: boxY,
+      w: boxW,
+      h: boxH,
+      color: sub.color,
+      bg: sub.bg,
+      border: sub.border,
+    });
+
+    subFiles.forEach((file, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const nx = boxX + PAD_X + col * (CARD_W + GAP_X) + CARD_W / 2;
+      const ny = boxY + PAD_TOP + row * (CARD_H + GAP_Y) + CARD_H / 2;
+      const nodeId = `file_${file.id || file.path}`;
+
+      const node = {
+        id: nodeId,
+        label: file.filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
+        sublabel: file.filename,
+        path: file.path,
+        type: 'module',
+        file,
+        x: nx,
+        y: ny,
+        w: CARD_W,
+        h: CARD_H,
+        color: sub.color,
+        desc: getBriefExplanation(file.path, file.filename),
+      };
+      nodes.push(node);
+      fileNodeMap[file.path] = node;
+    });
+
+    currentY += boxH + 56;
   });
 
-  // 3. Post-order traversal to compute subtree widths
-  const computeSubtreeWidth = (node) => {
-    if (!node.children || node.children.length === 0) {
-      node.width = 200;
-      return node.width;
+  // Build directed dependency links between module cards
+  const links = [];
+  const seenEdges = new Set();
+  (archData?.dependencies || []).forEach(dep => {
+    const src = fileNodeMap[dep.source];
+    const tgt = fileNodeMap[dep.target];
+    if (src && tgt && src.id !== tgt.id) {
+      const key = `${src.id}->${tgt.id}`;
+      if (!seenEdges.has(key)) {
+        seenEdges.add(key);
+        links.push({ from: src.id, to: tgt.id, sourcePath: dep.source, targetPath: dep.target });
+      }
     }
-    let totalWidth = 0;
-    node.children.forEach(child => {
-      totalWidth += computeSubtreeWidth(child);
-    });
-    node.width = Math.max(220, totalWidth);
-    return node.width;
-  };
+  });
 
-  const rootFolderNode = nodes.find(n => n.id === 'root');
-  if (rootFolderNode) {
-    computeSubtreeWidth(rootFolderNode);
-  }
-
-  // 4. Pre-order traversal to assign coordinate positions (x, y)
-  const svgW = rootFolderNode ? Math.max(1100, rootFolderNode.width + 120) : 1100;
-  const svgH = 650;
-
-  const positionNodes = (node, startX, depth) => {
-    node.y = 80 + depth * 145;
-    
-    if (!node.children || node.children.length === 0) {
-      node.x = startX + 100;
-    } else {
-      let currentX = startX;
-      node.children.forEach(child => {
-        positionNodes(child, currentX, depth + 1);
-        currentX += child.width;
-      });
-      // Center parent over its children
-      const firstChild = node.children[0];
-      const lastChild = node.children[node.children.length - 1];
-      node.x = (firstChild.x + lastChild.x) / 2;
-    }
-  };
-
-  if (rootFolderNode) {
-    positionNodes(rootFolderNode, (svgW - rootFolderNode.width) / 2, 0);
-  }
-
-  return { nodes, links, svgW, svgH };
+  return { nodes, links, containers, svgW: maxW, svgH: Math.max(650, currentY + 40) };
 };
 
 export const Architecture = ({ 
@@ -288,8 +260,8 @@ export const Architecture = ({
     return files && files[0] ? files[0].path.split('/')[0] : 'PdfSplitter';
   }, [files]);
 
-  // ── Compute Architectural Flow Tree Layout ──
-  const { nodes, links, svgW, svgH } = useMemo(() => {
+  // ── Compute Architectural Flow Layout ──
+  const { nodes, links, containers, svgW, svgH } = useMemo(() => {
     return computeTreeLayout(files, repoName, archData);
   }, [files, repoName, archData]);
 
@@ -457,32 +429,110 @@ export const Architecture = ({
             willChange: 'transform',
           }}>
 
+            {/* Subsystem Group Containers */}
+            {(containers || []).map(c => (
+              <div
+                key={c.id}
+                style={{
+                  position: 'absolute',
+                  left: c.x,
+                  top: c.y,
+                  width: c.w,
+                  height: c.h,
+                  borderRadius: '12px',
+                  background: c.bg,
+                  border: `1.5px solid ${c.border}`,
+                  pointerEvents: 'none',
+                  zIndex: 1,
+                }}
+              >
+                <div style={{
+                  position: 'absolute',
+                  top: '10px',
+                  left: '14px',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  color: c.color,
+                  fontFamily: "'Space Mono', monospace",
+                }}>
+                  {c.label}
+                </div>
+              </div>
+            ))}
+
             {/* SVG connections */}
-            <svg style={{ position: 'absolute', top: 0, left: 0, width: `${svgW}px`, height: `${svgH}px`, overflow: 'visible', pointerEvents: 'none' }}>
+            <svg style={{ position: 'absolute', top: 0, left: 0, width: `${svgW}px`, height: `${svgH}px`, overflow: 'visible', pointerEvents: 'none', zIndex: 5 }}>
+              <defs>
+                <marker id="flow-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                  <polygon points="0 0, 7 3.5, 0 7" fill="rgba(250,204,21,0.55)" />
+                </marker>
+                <marker id="flow-arrow-active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                  <polygon points="0 0, 7 3.5, 0 7" fill="#facc15" />
+                </marker>
+              </defs>
               {links.map((link, idx) => {
                 const fromNode = nodes.find(n => n.id === link.from);
                 const toNode = nodes.find(n => n.id === link.to);
                 if (!fromNode || !toNode) return null;
 
                 const fromX = fromNode.x;
-                const fromY = fromNode.y + (fromNode.type === 'folder' ? 22 : 25);
+                const fromY = fromNode.y + (fromNode.type === 'module' ? 27 : 22);
                 const toX = toNode.x;
-                const toY = toNode.y - (toNode.type === 'folder' ? 22 : 0);
+                const toY = toNode.y - (toNode.type === 'module' ? 27 : 22);
 
                 const hi = hoveredNode?.id === fromNode.id || hoveredNode?.id === toNode.id;
                 const sel = selectedNode?.id === fromNode.id || selectedNode?.id === toNode.id;
 
                 return <path key={idx} d={bezier(fromX, fromY, toX, toY)}
-                  stroke={sel || hi ? '#facc15' : 'rgba(250,204,21,0.22)'} strokeWidth={sel || hi ? 1.8 : 1}
+                  stroke={sel || hi ? '#facc15' : 'rgba(250,204,21,0.22)'} strokeWidth={sel || hi ? 2 : 1.1}
+                  markerEnd={sel || hi ? 'url(#flow-arrow-active)' : 'url(#flow-arrow)'}
                   fill="none" style={{ transition: 'stroke 0.2s' }} />;
               })}
             </svg>
 
             {/* ── Render Map Nodes ── */}
             {nodes.map(node => {
+              const isModule = node.type === 'module';
               const isFolder = node.type === 'folder';
               const sel = selectedNode?.id === node.id;
               const hi = hoveredNode?.id === node.id;
+
+              if (isModule) {
+                return (
+                  <div
+                    key={node.id}
+                    data-node={node.id}
+                    style={{
+                      position: 'absolute', left: node.x, top: node.y,
+                      transform: 'translate(-50%, -50%)',
+                      width: `${node.w}px`, height: `${node.h}px`,
+                      borderRadius: '8px',
+                      border: `1.5px solid ${sel || hi ? '#facc15' : 'rgba(255,255,255,0.14)'}`,
+                      background: '#0f0f1a',
+                      boxShadow: sel || hi ? '0 0 16px rgba(250,204,21,0.22)' : '0 2px 8px rgba(0,0,0,0.45)',
+                      display: 'flex', flexDirection: 'column', justifyContent: 'center',
+                      padding: '0 0.65rem',
+                      cursor: 'pointer', userSelect: 'none', zIndex: 10,
+                      transition: 'border-color 0.2s, box-shadow 0.2s',
+                    }}
+                    onMouseEnter={() => setHoveredNode(node)}
+                    onMouseLeave={() => setHoveredNode(null)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedNode(node);
+                      if (node.file && onSelectFile) onSelectFile(node.file.id);
+                    }}
+                  >
+                    <div style={{ fontSize: '0.73rem', fontWeight: 600, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textTransform: 'capitalize' }}>
+                      {node.label}
+                    </div>
+                    <div style={{ fontSize: '0.62rem', color: node.color || '#94a3b8', fontFamily: "'Space Mono', monospace", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {node.sublabel}
+                    </div>
+                  </div>
+                );
+              }
 
               if (isFolder) {
                 return (

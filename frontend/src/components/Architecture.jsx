@@ -257,7 +257,7 @@ export const Architecture = ({
       const res = await apiFetch(`/api/repositories/${repoId}/architecture/regenerate`, { method: 'POST' });
       setArchData(prev => ({ ...(prev || {}), architecture_flow: res.architecture_flow || '' }));
       if (!res.architecture_flow) {
-        setFlowError('Backend returned empty flow (check GROQ_API_KEY on Render).');
+        setFlowError(res.error || 'Backend returned empty flow (check GEMINI_API_KEY / GROQ_API_KEY on Render).');
       }
     } catch (err) {
       setFlowError(err?.message || 'Failed to generate flow.');

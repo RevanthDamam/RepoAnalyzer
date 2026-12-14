@@ -149,7 +149,7 @@ Rules:
         return raw
     except Exception as exc:
         print(f"[ArchitectureFlow] Generation failed: {exc}")
-        return ""
+        raise RuntimeError(str(exc)) from exc
 
 
 def bg_scan_repo_v2(repo_id: int, repo_path: str):
@@ -526,11 +526,14 @@ def regenerate_repo_architecture(
     """Generates and stores the Mermaid system architecture flow on demand."""
     repo = require_repo(repo_id, session_id, db)
     files = db.query(File).filter(File.repo_id == repo_id).all()
-    flow_mermaid = generate_architecture_flow(
-        repo.name or "Repository",
-        [f.path for f in files[:120]],
-        repo.technologies or {},
-    )
+    try:
+        flow_mermaid = generate_architecture_flow(
+            repo.name or "Repository",
+            [f.path for f in files[:120]],
+            repo.technologies or {},
+        )
+    except Exception as exc:
+        return {"architecture_flow": "", "error": str(exc)}
     features = dict(repo.features or {})
     features["architecture_flow"] = flow_mermaid
     repo.features = features

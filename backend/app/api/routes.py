@@ -506,6 +506,27 @@ def get_repo_architecture(
         "dependencies": [{"source": d.from_file_path, "target": d.to_file_path} for d in deps]
     }
 
+
+@router.post("/api/repositories/{repo_id}/architecture/regenerate")
+def regenerate_repo_architecture(
+    repo_id: int,
+    db: Session = Depends(get_db),
+    session_id: str = Depends(get_session_id)
+):
+    """Generates and stores the Mermaid system architecture flow on demand."""
+    repo = require_repo(repo_id, session_id, db)
+    files = db.query(File).filter(File.repo_id == repo_id).all()
+    flow_mermaid = generate_architecture_flow(
+        repo.name or "Repository",
+        [f.path for f in files[:120]],
+        repo.technologies or {},
+    )
+    features = dict(repo.features or {})
+    features["architecture_flow"] = flow_mermaid
+    repo.features = features
+    db.commit()
+    return {"architecture_flow": flow_mermaid}
+
 @router.get("/api/repositories/{repo_id}/dependencies")
 def get_repo_dependencies(
     repo_id: int,

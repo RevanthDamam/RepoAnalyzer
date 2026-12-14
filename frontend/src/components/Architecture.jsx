@@ -246,6 +246,25 @@ export const Architecture = ({
   const [transform, setTransform] = useState({ x: 50, y: 40, scale: 0.85 });
   const [archData, setArchData] = useState(null);
   const [mermaidSvg, setMermaidSvg] = useState('');
+  const [flowError, setFlowError] = useState('');
+  const [regeneratingFlow, setRegeneratingFlow] = useState(false);
+
+  const handleRegenerateFlow = async () => {
+    if (!repoId || regeneratingFlow) return;
+    setRegeneratingFlow(true);
+    setFlowError('');
+    try {
+      const res = await apiFetch(`/api/repositories/${repoId}/architecture/regenerate`, { method: 'POST' });
+      setArchData(prev => ({ ...(prev || {}), architecture_flow: res.architecture_flow || '' }));
+      if (!res.architecture_flow) {
+        setFlowError('Backend returned empty flow (check GROQ_API_KEY on Render).');
+      }
+    } catch (err) {
+      setFlowError(err?.message || 'Failed to generate flow.');
+    } finally {
+      setRegeneratingFlow(false);
+    }
+  };
 
   useEffect(() => {
     if (!repoId) return;
@@ -265,13 +284,17 @@ export const Architecture = ({
       return;
     }
     let cancelled = false;
+    setFlowError('');
     const id = `arch_flow_${Date.now()}`;
     mermaid.render(id, flow)
       .then(({ svg }) => {
         if (!cancelled) setMermaidSvg(svg);
       })
-      .catch(() => {
-        if (!cancelled) setMermaidSvg('');
+      .catch((err) => {
+        if (!cancelled) {
+          setMermaidSvg('');
+          setFlowError(`Mermaid render error: ${err?.message || 'invalid syntax'}`);
+        }
       });
     return () => { cancelled = true; };
   }, [archData?.architecture_flow]);
@@ -457,6 +480,26 @@ export const Architecture = ({
           }}>
 
             {/* Mermaid System Flow Diagram (when generated) */}
+            {!mermaidSvg && (
+              <div style={{
+                position: 'fixed', top: '84px', left: '50%', transform: 'translateX(-50%)',
+                zIndex: 50, display: 'flex', alignItems: 'center', gap: '10px',
+                background: 'rgba(15, 15, 26, 0.92)', border: '1px solid rgba(250,204,21,0.35)',
+                padding: '6px 12px', borderRadius: '8px', fontSize: '0.75rem', color: '#e2e8f0'
+              }}>
+                <span>{flowError || 'No Mermaid flow generated yet.'}</span>
+                <button
+                  onClick={handleRegenerateFlow}
+                  disabled={regeneratingFlow}
+                  style={{
+                    background: '#facc15', color: '#0f0f1a', border: 'none',
+                    borderRadius: '5px', padding: '4px 10px', fontWeight: 600, cursor: 'pointer'
+                  }}
+                >
+                  {regeneratingFlow ? 'Generating...' : 'Generate System Flow'}
+                </button>
+              </div>
+            )}
             {mermaidSvg ? (
               <div
                 style={{ padding: '24px', minWidth: '800px' }}

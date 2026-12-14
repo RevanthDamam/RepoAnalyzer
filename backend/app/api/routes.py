@@ -101,6 +101,47 @@ def require_repo(repo_id: int, session_id: str, db: Session) -> Repository:
         raise HTTPException(status_code=404, detail="Repository not found.")
     return repo
 
+def generate_architecture_flow(repo_name: str, file_paths: list[str], tech_stack: dict) -> str:
+    """Generates a Mermaid flowchart TD diagram describing how the project works."""
+    try:
+        from ..rag.agents import get_groq_client, GROQ_MODEL
+        client = get_groq_client()
+        if not client:
+            return ""
+        files_sample = "\n".join(file_paths[:100])
+        prompt = f"""You are a senior software architect.
+Given the repository "{repo_name}", its detected technologies: {tech_stack}, and its file paths:
+{files_sample}
+
+Generate a clean Mermaid `flowchart TD` diagram showing HOW THE PROJECT WORKS (user/client -> frontend/UI -> API/routes -> core services/pipelines -> database/external APIs).
+Rules:
+1. Output ONLY valid Mermaid syntax starting with `flowchart TD`. No markdown fences, no explanations.
+2. Group related modules into 3-5 `subgraph` blocks (e.g., Frontend UI, API & Routes, Core Services, Persistence & External).
+3. Use short, clear node labels with filenames in parentheses, e.g. `UI["Workspace UI (App.jsx)"]`.
+4. Use labeled arrows showing data/control flow, e.g. `UI -->|calls API| API`.
+5. Keep it concise (10-18 nodes max) so it is easy to read."""
+
+        resp = client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            max_tokens=1200,
+        )
+        raw = (resp.choices[0].message.content or "").strip()
+        # Strip markdown fences if the model included them
+        if raw.startswith("```"):
+            lines = raw.splitlines()
+            if lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            raw = "\n".join(lines).strip()
+        return raw
+    except Exception as exc:
+        print(f"[ArchitectureFlow] Generation failed: {exc}")
+        return ""
+
+
 def bg_scan_repo_v2(repo_id: int, repo_path: str):
     """
     Background thread running the upgraded fact-graph codebase scanner:
@@ -199,28 +240,25 @@ def bg_scan_repo_v2(repo_id: int, repo_path: str):
         db.commit()
 
         # 3. Static Technology Detection (Manifests check)
-        update_progress("Auditing technology manifests", 20.0)
+        update_progress("Auditing technology manifests", 45.0)
         tech_stack = detect_technologies(repo_path, scan_results["files"])
         repo.technologies = tech_stack
         db.commit()
-        
-        # 4 & 7. AST extraction & Caching & Static Parsing
-        update_progress("Extracting symbols & static metadata", 40.0)
-        run_static_analysis_pipeline(db, repo, repo_path, progress_callback=update_progress)
-        
-        # 5. Build Dependency Graph (fan-in/fan-out metrics)
-        update_progress("Building import dependency graph", 65.0)
-        analyze_dependencies(db, repo.id)
-        
-        # 6. Feature Detection (payments, auth, redis, docker checks)
-        update_progress("Detecting repository codebase features", 75.0)
-        features_dict = detect_repo_features(repo_path, scan_results["files"])
+
+        # 4. Feature Detection (payments, auth, redis, docker checks)
+        update_progress("Detecting repository codebase features", 65.0)
+        features_dict = detect_repo_features(repo_path, scan_results["files"]) or {}
+
+        # 5. Generate & Store System Architecture Flow (Mermaid)
+        update_progress("Generating system architecture flow", 80.0)
+        flow_mermaid = generate_architecture_flow(
+            repo.name or "Repository",
+            [f["path"] for f in scan_results["files"][:120]],
+            tech_stack,
+        )
+        features_dict["architecture_flow"] = flow_mermaid
         repo.features = features_dict
         db.commit()
-
-        # 8. Index Embeddings (Folder maps, files, and symbols)
-        update_progress("Indexing semantic vector embeddings", 85.0)
-        index_repository_embeddings(db, repo, progress_callback=update_progress)
 
         repo.status = "completed"
         repo.scanned_at = datetime.utcnow()
@@ -462,6 +500,7 @@ def get_repo_architecture(
     
     return {
         "folder_structure": repo.folder_structure,
+        "architecture_flow": (repo.features or {}).get("architecture_flow", ""),
         "routes": [{"name": r.name, "path": r.file.path if r.file else "unknown", "lines": f"{r.line_start}-{r.line_end}"} for r in routes],
         "classes": [{"name": c.name, "path": c.file.path if c.file else "unknown", "lines": f"{c.line_start}-{c.line_end}"} for c in classes],
         "dependencies": [{"source": d.from_file_path, "target": d.to_file_path} for d in deps]

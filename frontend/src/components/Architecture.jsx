@@ -8,6 +8,14 @@ import {
 } from 'lucide-react';
 import { getBriefExplanation } from '../utils/fileExplanation';
 import { apiFetch } from '../utils/api';
+import mermaid from 'mermaid';
+
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  securityLevel: 'loose',
+  flowchart: { curve: 'stepAfter', padding: 16 },
+});
 
 // ----- Semantic Folder Icons Helper -----
 const getFolderIcon = (path) => {
@@ -237,6 +245,7 @@ export const Architecture = ({
   const [selectedNode, setSelectedNode] = useState(null);
   const [transform, setTransform] = useState({ x: 50, y: 40, scale: 0.85 });
   const [archData, setArchData] = useState(null);
+  const [mermaidSvg, setMermaidSvg] = useState('');
 
   useEffect(() => {
     if (!repoId) return;
@@ -248,6 +257,24 @@ export const Architecture = ({
       .catch(() => {});
     return () => { cancelled = true; };
   }, [repoId]);
+
+  useEffect(() => {
+    const flow = archData?.architecture_flow;
+    if (!flow) {
+      setMermaidSvg('');
+      return;
+    }
+    let cancelled = false;
+    const id = `arch_flow_${Date.now()}`;
+    mermaid.render(id, flow)
+      .then(({ svg }) => {
+        if (!cancelled) setMermaidSvg(svg);
+      })
+      .catch(() => {
+        if (!cancelled) setMermaidSvg('');
+      });
+    return () => { cancelled = true; };
+  }, [archData?.architecture_flow]);
 
   const isPanning = useRef(false);
   const lastMouse = useRef({ x: 0, y: 0 });
@@ -429,6 +456,14 @@ export const Architecture = ({
             willChange: 'transform',
           }}>
 
+            {/* Mermaid System Flow Diagram (when generated) */}
+            {mermaidSvg ? (
+              <div
+                style={{ padding: '24px', minWidth: '800px' }}
+                dangerouslySetInnerHTML={{ __html: mermaidSvg }}
+              />
+            ) : (
+            <>
             {/* Subsystem Group Containers */}
             {(containers || []).map(c => (
               <div
@@ -647,6 +682,8 @@ export const Architecture = ({
                 );
               }
             })}
+            </>
+            )}
 
           </div>
 

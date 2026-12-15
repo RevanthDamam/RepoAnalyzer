@@ -35,6 +35,14 @@ mermaid.initialize({
     clusterBorder: 'rgba(250, 204, 21, 0.28)',
     titleColor: '#facc15',
   },
+  themeCSS: `
+    .node { cursor: pointer; }
+    .node:hover rect, .node:hover polygon, .node:hover circle {
+      stroke: #facc15 !important;
+      stroke-width: 2px !important;
+      filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.35));
+    }
+  `,
 });
 
 // ----- Semantic Folder Icons Helper -----
@@ -536,7 +544,19 @@ export const Architecture = ({
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'flex-start',
-                  background: '#0b0b14',
+                  background: 'transparent',
+                }}
+                onClick={(e) => {
+                  const nodeEl = e.target.closest('.node');
+                  if (!nodeEl || !files) return;
+                  e.stopPropagation();
+                  const text = (nodeEl.textContent || '').toLowerCase();
+                  const matched = files.find(f =>
+                    f.filename && text.includes(f.filename.toLowerCase())
+                  );
+                  if (matched && onSelectFile) {
+                    onSelectFile(matched.id);
+                  }
                 }}
                 dangerouslySetInnerHTML={{ __html: mermaidSvg }}
               />

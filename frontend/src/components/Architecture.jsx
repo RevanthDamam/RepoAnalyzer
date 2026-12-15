@@ -7,7 +7,15 @@ mermaid.initialize({
   startOnLoad: false,
   theme: 'base',
   securityLevel: 'loose',
-  flowchart: { curve: 'basis', padding: 44, nodeSpacing: 85, rankSpacing: 100, htmlLabels: true },
+  flowchart: {
+    curve: 'basis',
+    padding: 52,
+    diagramPadding: 28,
+    nodeSpacing: 90,
+    rankSpacing: 105,
+    subGraphTitleMargin: { top: 14, bottom: 16 },
+    htmlLabels: true,
+  },
   themeVariables: {
     darkMode: false,
     background: 'transparent',

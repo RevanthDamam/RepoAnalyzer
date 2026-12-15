@@ -39,13 +39,13 @@ mermaid.initialize({
     .node { cursor: pointer; }
     .node rect, .node polygon, .node circle {
       stroke: rgba(250, 204, 21, 0.55) !important;
-      fill: #141426 !important;
+      fill: transparent !important;
       rx: 8px;
       ry: 8px;
     }
     .cluster rect {
       stroke: rgba(250, 204, 21, 0.3) !important;
-      fill: rgba(20, 20, 38, 0.55) !important;
+      fill: transparent !important;
       rx: 12px;
       ry: 12px;
     }

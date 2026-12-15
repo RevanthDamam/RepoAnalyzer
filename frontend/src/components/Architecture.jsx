@@ -37,6 +37,26 @@ mermaid.initialize({
   },
   themeCSS: `
     .node { cursor: pointer; }
+    .node rect, .node polygon, .node circle {
+      stroke: rgba(250, 204, 21, 0.55) !important;
+      fill: #141426 !important;
+      rx: 8px;
+      ry: 8px;
+    }
+    .cluster rect {
+      stroke: rgba(250, 204, 21, 0.3) !important;
+      fill: rgba(20, 20, 38, 0.55) !important;
+      rx: 12px;
+      ry: 12px;
+    }
+    .flowchart-link, .edgePath .path {
+      stroke: rgba(250, 204, 21, 0.65) !important;
+      stroke-width: 1.5px !important;
+    }
+    .marker {
+      fill: #facc15 !important;
+      stroke: #facc15 !important;
+    }
     .node:hover rect, .node:hover polygon, .node:hover circle {
       stroke: #facc15 !important;
       stroke-width: 2px !important;

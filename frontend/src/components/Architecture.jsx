@@ -7,12 +7,12 @@ mermaid.initialize({
   startOnLoad: false,
   theme: 'base',
   securityLevel: 'loose',
-  flowchart: { curve: 'basis', padding: 36, nodeSpacing: 80, rankSpacing: 95, htmlLabels: true },
+  flowchart: { curve: 'basis', padding: 44, nodeSpacing: 85, rankSpacing: 100, htmlLabels: true },
   themeVariables: {
     darkMode: false,
     background: 'transparent',
     fontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
-    fontSize: '13px',
+    fontSize: '15px',
     primaryColor: '#FFFFFF',
     primaryTextColor: '#111111',
     primaryBorderColor: '#111111',
@@ -84,7 +84,7 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
   const [error, setError] = useState('');
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(1.25);
   const mermaidRef = useRef(null);
 
   useEffect(() => {

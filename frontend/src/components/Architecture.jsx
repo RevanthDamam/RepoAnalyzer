@@ -30,7 +30,7 @@ mermaid.initialize({
     tertiaryTextColor: '#facc15',
     tertiaryBorderColor: 'rgba(250, 204, 21, 0.22)',
     lineColor: 'rgba(250, 204, 21, 0.65)',
-    edgeLabelBackground: '#0b0b14',
+    edgeLabelBackground: 'transparent',
     clusterBkg: 'rgba(20, 20, 38, 0.65)',
     clusterBorder: 'rgba(250, 204, 21, 0.28)',
     titleColor: '#facc15',
@@ -57,6 +57,10 @@ mermaid.initialize({
     .marker {
       fill: #facc15 !important;
       stroke: #facc15 !important;
+    }
+    .edgeLabel rect, .labelBkg {
+      background-color: transparent !important;
+      fill: transparent !important;
     }
     .node:hover rect, .node:hover polygon, .node:hover circle {
       stroke: #facc15 !important;

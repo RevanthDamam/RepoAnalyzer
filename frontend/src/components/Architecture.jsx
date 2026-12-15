@@ -505,7 +505,17 @@ export const Architecture = ({
             )}
             {mermaidSvg ? (
               <div
-                style={{ padding: '24px', minWidth: '800px' }}
+                className="mermaid-flow-wrapper"
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  minHeight: '600px',
+                  padding: '32px',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'flex-start',
+                  background: '#0b0b14',
+                }}
                 dangerouslySetInnerHTML={{ __html: mermaidSvg }}
               />
             ) : (

@@ -59,8 +59,12 @@ mermaid.initialize({
       stroke: #facc15 !important;
     }
     .edgeLabel rect, .labelBkg {
-      background-color: transparent !important;
-      fill: transparent !important;
+      background-color: rgba(11, 11, 20, 0.88) !important;
+      fill: rgba(11, 11, 20, 0.88) !important;
+      rx: 6px;
+      ry: 6px;
+      border-radius: 6px;
+      padding: 2px 6px;
     }
     .node:hover rect, .node:hover polygon, .node:hover circle {
       stroke: #facc15 !important;

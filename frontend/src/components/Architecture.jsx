@@ -620,7 +620,8 @@ export const Architecture = ({
                   onClick={handleRegenerateFlow}
                   disabled={regeneratingFlow}
                   style={{
-                    background: '#facc15', color: '#0f0f1a', border: 'none',
+                    background: '#FFD600', color: '#111111', border: '2px solid #111111',
+                    boxShadow: '3px 3px 0px #111111',
                     borderRadius: '5px', padding: '4px 10px', fontWeight: 600, cursor: 'pointer'
                   }}
                 >

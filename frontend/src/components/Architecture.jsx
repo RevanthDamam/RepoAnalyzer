@@ -51,9 +51,14 @@ mermaid.initialize({
       color: #6D28D9 !important;
       font-weight: 800 !important;
     }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -28; }
+    }
     .flowchart-link, .edgePath .path {
       stroke: #111111 !important;
-      stroke-width: 2px !important;
+      stroke-width: 2.2px !important;
+      stroke-dasharray: 8 6;
+      animation: flowDash 1.4s linear infinite;
     }
     .marker {
       fill: #111111 !important;

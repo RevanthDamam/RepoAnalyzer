@@ -16,56 +16,67 @@ mermaid.initialize({
   securityLevel: 'loose',
   flowchart: { curve: 'basis', padding: 36, nodeSpacing: 80, rankSpacing: 95, htmlLabels: true },
   themeVariables: {
-    darkMode: true,
+    darkMode: false,
     background: 'transparent',
-    fontFamily: "'Inter', system-ui, sans-serif",
+    fontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
     fontSize: '13px',
-    primaryColor: '#141426',
-    primaryTextColor: '#f8fafc',
-    primaryBorderColor: 'rgba(250, 204, 21, 0.55)',
-    secondaryColor: '#10101e',
-    secondaryTextColor: '#e2e8f0',
-    secondaryBorderColor: 'rgba(148, 163, 184, 0.25)',
-    tertiaryColor: 'rgba(255, 255, 255, 0.03)',
-    tertiaryTextColor: '#facc15',
-    tertiaryBorderColor: 'rgba(250, 204, 21, 0.22)',
-    lineColor: 'rgba(250, 204, 21, 0.65)',
+    primaryColor: '#FFFFFF',
+    primaryTextColor: '#111111',
+    primaryBorderColor: '#111111',
+    secondaryColor: '#FFD600',
+    secondaryTextColor: '#111111',
+    secondaryBorderColor: '#111111',
+    tertiaryColor: '#FEF3C7',
+    tertiaryTextColor: '#6D28D9',
+    tertiaryBorderColor: '#111111',
+    lineColor: '#111111',
     edgeLabelBackground: 'transparent',
-    clusterBkg: 'rgba(20, 20, 38, 0.65)',
-    clusterBorder: 'rgba(250, 204, 21, 0.28)',
-    titleColor: '#facc15',
+    clusterBkg: 'rgba(255, 255, 255, 0.75)',
+    clusterBorder: '#111111',
+    titleColor: '#6D28D9',
   },
   themeCSS: `
     .node { cursor: pointer; }
-    .nodeLabel { padding: 6px 12px; display: inline-block; }
+    .nodeLabel { padding: 6px 12px; display: inline-block; font-weight: 600; color: #111111 !important; }
     .node rect, .node polygon, .node circle {
-      stroke: rgba(250, 204, 21, 0.55) !important;
-      fill: transparent !important;
+      stroke: #111111 !important;
+      stroke-width: 2px !important;
+      fill: #FFFFFF !important;
       rx: 8px;
       ry: 8px;
+      filter: drop-shadow(3px 3px 0px #111111);
     }
     .cluster rect {
-      stroke: rgba(250, 204, 21, 0.3) !important;
-      fill: transparent !important;
+      stroke: #111111 !important;
+      stroke-width: 2px !important;
+      fill: rgba(254, 243, 199, 0.55) !important;
       rx: 12px;
       ry: 12px;
+      filter: drop-shadow(4px 4px 0px #111111);
+    }
+    .cluster-label .nodeLabel {
+      color: #6D28D9 !important;
+      font-weight: 800 !important;
     }
     .flowchart-link, .edgePath .path {
-      stroke: rgba(250, 204, 21, 0.65) !important;
-      stroke-width: 1.5px !important;
+      stroke: #111111 !important;
+      stroke-width: 2px !important;
     }
     .marker {
-      fill: #facc15 !important;
-      stroke: #facc15 !important;
+      fill: #111111 !important;
+      stroke: #111111 !important;
     }
     .edgeLabel rect, .labelBkg {
       background-color: transparent !important;
       fill: transparent !important;
     }
+    .edgeLabel {
+      font-weight: 600 !important;
+      color: #111111 !important;
+    }
     .node:hover rect, .node:hover polygon, .node:hover circle {
-      stroke: #facc15 !important;
-      stroke-width: 2px !important;
-      filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.35));
+      fill: #FFD600 !important;
+      filter: drop-shadow(4px 4px 0px #6D28D9);
     }
   `,
 });

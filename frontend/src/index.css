@@ -1,62 +1,62 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  /* Color Palette - Premium Cinematic Black & Gold Theme */
-  --bg-primary: #060608;
-  --bg-secondary: #0c0c10;
-  --bg-tertiary: #121216;
-  --bg-glass: rgba(12, 12, 16, 0.85);
-  --border-glass: rgba(255, 255, 255, 0.04);
-  
-  --text-primary: #ffffff;
-  --text-secondary: #9ca3af;
-  --text-muted: #4b5563;
-  
-  --accent-primary: #facc15; /* Vibrant Gold/Yellow */
-  --accent-secondary: #eab308; /* Gold Accent */
-  --accent-gradient: linear-gradient(135deg, #eab308 0%, #fef08a 100%);
-  
+  /* Color Palette - Neo-Brutalist Retro Pop Theme */
+  --bg-primary: #FFFDF5;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #FEF3C7;
+  --bg-glass: #FFFFFF;
+  --border-glass: #111111;
+
+  --text-primary: #111111;
+  --text-secondary: #374151;
+  --text-muted: #6B7280;
+
+  --accent-primary: #FFD600; /* Bold Pop Yellow */
+  --accent-secondary: #6D28D9; /* Electric Purple */
+  --accent-pink: #F472B6; /* Hot Pink */
+  --accent-lime: #84CC16; /* Lime Green */
+  --accent-gradient: linear-gradient(135deg, #FFD600 0%, #FACC15 100%);
+
   /* Severity/Importance colors */
-  --color-high: #ef4444;    /* Red */
-  --color-med-high: #f97316; /* Orange */
-  --color-med: #facc15;      /* Yellow/Gold */
-  --color-low: #6b7280;      /* Gray */
-  --color-info: #10b981;     /* Emerald */
-  
-  /* Shadows and Borders */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
-  --shadow-glow: 0 0 15px rgba(250, 204, 21, 0.15);
-  
-  --border-radius-sm: 4px;
-  --border-radius-md: 8px;
-  --border-radius-lg: 12px;
-  
-  --transition-fast: 0.15s ease;
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --color-high: #EF4444;
+  --color-med-high: #F97316;
+  --color-med: #FFD600;
+  --color-low: #6B7280;
+  --color-info: #10B981;
+
+  /* Hard Neo-Brutalist Shadows & Borders */
+  --shadow-sm: 3px 3px 0px #111111;
+  --shadow-md: 4px 4px 0px #111111;
+  --shadow-lg: 6px 6px 0px #111111;
+  --shadow-glow: 4px 4px 0px #6D28D9;
+
+  --border-radius-sm: 6px;
+  --border-radius-md: 10px;
+  --border-radius-lg: 14px;
+
+  --transition-fast: 0.12s ease;
+  --transition-normal: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 
 /* Custom Global Scrollbar Styles */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #060608;
-  border-radius: 9999px;
+  background: #FEF3C7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(250, 204, 21, 0.22);
+  background: #111111;
   border-radius: 9999px;
-  transition: background 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(250, 204, 21, 0.45);
+  background: #6D28D9;
 }
 
 * {

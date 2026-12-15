@@ -25,6 +25,7 @@ export const Architecture = ({ repoId }) => {
     setLoading(true);
     setError('');
     apiFetch(`/api/repositories/${repoId}/architecture`)
+      .then((r) => r.json())
       .then((data) => {
         if (!cancelled) {
           setFlowCode(data?.architecture_flow || '');
@@ -72,9 +73,10 @@ export const Architecture = ({ repoId }) => {
     setRegenerating(true);
     setError('');
     try {
-      const res = await apiFetch(`/api/repositories/${repoId}/architecture/regenerate`, {
+      const resp = await apiFetch(`/api/repositories/${repoId}/architecture/regenerate`, {
         method: 'POST',
       });
+      const res = await resp.json();
       if (res?.architecture_flow) {
         setFlowCode(res.architecture_flow);
       } else {

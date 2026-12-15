@@ -14,7 +14,7 @@ mermaid.initialize({
   startOnLoad: false,
   theme: 'base',
   securityLevel: 'loose',
-  flowchart: { curve: 'basis', padding: 20, htmlLabels: true },
+  flowchart: { curve: 'basis', padding: 28, nodeSpacing: 45, rankSpacing: 55, htmlLabels: true },
   themeVariables: {
     darkMode: true,
     background: 'transparent',
@@ -37,6 +37,7 @@ mermaid.initialize({
   },
   themeCSS: `
     .node { cursor: pointer; }
+    .nodeLabel { padding: 6px 12px; display: inline-block; }
     .node rect, .node polygon, .node circle {
       stroke: rgba(250, 204, 21, 0.55) !important;
       fill: transparent !important;

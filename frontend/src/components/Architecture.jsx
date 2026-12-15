@@ -276,6 +276,7 @@ export const Architecture = ({
   const [mermaidSvg, setMermaidSvg] = useState('');
   const [flowError, setFlowError] = useState('');
   const [regeneratingFlow, setRegeneratingFlow] = useState(false);
+  const [loadingFlow, setLoadingFlow] = useState(true);
 
   const handleRegenerateFlow = async () => {
     if (!repoId || regeneratingFlow) return;
@@ -298,12 +299,18 @@ export const Architecture = ({
   useEffect(() => {
     if (!repoId) return;
     let cancelled = false;
+    setLoadingFlow(true);
     apiFetch(`/api/repositories/${repoId}/architecture`)
       .then(r => r.json())
       .then(data => {
-        if (!cancelled) setArchData(data);
+        if (!cancelled) {
+          setArchData(data);
+          if (!data?.architecture_flow) setLoadingFlow(false);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadingFlow(false);
+      });
     return () => { cancelled = true; };
   }, [repoId]);
 
@@ -315,6 +322,7 @@ export const Architecture = ({
     }
     let cancelled = false;
     setFlowError('');
+    setLoadingFlow(true);
     // Sanitize unquoted cylinder labels like DB[(Text & More)] -> DB[("Text & More")]
     const sanitizedFlow = flow.replace(/\[\(([^"\]]+)\)\]/g, '[("$1")]');
     const id = `arch_flow_${Date.now()}`;
@@ -328,6 +336,9 @@ export const Architecture = ({
           setMermaidSvg('');
           setFlowError(`Mermaid render error: ${err?.message || 'invalid syntax'}`);
         }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingFlow(false);
       });
     return () => { cancelled = true; };
   }, [archData?.architecture_flow]);
@@ -513,7 +524,7 @@ export const Architecture = ({
           }}>
 
             {/* Mermaid System Flow Diagram (when generated) */}
-            {!mermaidSvg && (
+            {!mermaidSvg && !loadingFlow && (
               <div style={{
                 position: 'fixed', top: '84px', left: '50%', transform: 'translateX(-50%)',
                 zIndex: 50, display: 'flex', alignItems: 'center', gap: '10px',
@@ -533,7 +544,14 @@ export const Architecture = ({
                 </button>
               </div>
             )}
-            {mermaidSvg ? (
+            {loadingFlow ? (
+              <div style={{
+                position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+                color: '#94a3b8', fontSize: '0.9rem', fontFamily: "'Space Mono', monospace"
+              }}>
+                Loading system flow...
+              </div>
+            ) : mermaidSvg ? (
               <div
                 className="mermaid-flow-wrapper"
                 style={{

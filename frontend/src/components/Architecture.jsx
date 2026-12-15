@@ -30,7 +30,7 @@ mermaid.initialize({
   },
   themeCSS: `
     .node { cursor: pointer; }
-    .nodeLabel { padding: 6px 12px; display: inline-block; font-weight: 600; color: #111111 !important; }
+    .nodeLabel { font-weight: 600; color: #111111 !important; }
     .node rect, .node polygon, .node circle {
       stroke: #111111 !important;
       stroke-width: 2px !important;
@@ -42,7 +42,7 @@ mermaid.initialize({
     .cluster rect {
       stroke: #111111 !important;
       stroke-width: 2px !important;
-      fill: rgba(254, 243, 199, 0.55) !important;
+      fill: #FFFDF5 !important;
       rx: 12px;
       ry: 12px;
       filter: drop-shadow(4px 4px 0px #111111);

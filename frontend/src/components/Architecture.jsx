@@ -5,9 +5,50 @@ import { apiFetch } from '../utils/api';
 
 mermaid.initialize({
   startOnLoad: false,
-  theme: 'dark',
+  theme: 'base',
   securityLevel: 'loose',
-  flowchart: { curve: 'stepAfter', padding: 18, htmlLabels: true },
+  flowchart: { curve: 'basis', padding: 20, htmlLabels: true },
+  themeVariables: {
+    darkMode: true,
+    background: 'transparent',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontSize: '13px',
+    primaryColor: '#141426',
+    primaryTextColor: '#f8fafc',
+    primaryBorderColor: 'rgba(250, 204, 21, 0.55)',
+    secondaryColor: '#10101e',
+    secondaryTextColor: '#e2e8f0',
+    secondaryBorderColor: 'rgba(148, 163, 184, 0.25)',
+    tertiaryColor: 'rgba(255, 255, 255, 0.03)',
+    tertiaryTextColor: '#facc15',
+    tertiaryBorderColor: 'rgba(250, 204, 21, 0.22)',
+    lineColor: 'rgba(250, 204, 21, 0.65)',
+    edgeLabelBackground: '#0b0b14',
+    clusterBkg: 'rgba(20, 20, 38, 0.65)',
+    clusterBorder: 'rgba(250, 204, 21, 0.28)',
+    titleColor: '#facc15',
+  },
+  themeCSS: `
+    .node rect, .node polygon, .node circle, .node path {
+      rx: 8px;
+      ry: 8px;
+      stroke-width: 1.4px;
+    }
+    .cluster rect {
+      rx: 12px;
+      ry: 12px;
+      stroke-width: 1.2px;
+    }
+    .cluster-label .nodeLabel {
+      color: #facc15 !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.04em;
+    }
+    .edgeLabel {
+      font-size: 11px !important;
+      color: #cbd5e1 !important;
+    }
+  `,
 });
 
 export const Architecture = ({ repoId }) => {
@@ -155,7 +196,12 @@ export const Architecture = ({ repoId }) => {
       </div>
 
       {/* Canvas */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '24px', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+      <div style={{
+        flex: 1, overflow: 'auto', padding: '28px',
+        display: 'flex', justifyContent: 'center', alignItems: 'flex-start',
+        backgroundImage: 'radial-gradient(rgba(250, 204, 21, 0.14) 1px, transparent 1px)',
+        backgroundSize: '24px 24px',
+      }}>
         {loading ? (
           <div style={{ marginTop: '80px', color: '#94a3b8', fontSize: '0.9rem' }}>
             Loading architecture flow...

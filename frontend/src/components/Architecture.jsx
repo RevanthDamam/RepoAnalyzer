@@ -60,8 +60,12 @@ mermaid.initialize({
       stroke: #111111 !important;
     }
     .edgeLabel rect, .labelBkg {
-      background-color: transparent !important;
-      fill: transparent !important;
+      background-color: #FFFDF5 !important;
+      fill: #FFFDF5 !important;
+      rx: 6px;
+      ry: 6px;
+      border-radius: 6px;
+      padding: 2px 8px;
     }
     .edgeLabel {
       font-weight: 600 !important;

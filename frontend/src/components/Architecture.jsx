@@ -285,12 +285,15 @@ export const Architecture = ({
     }
     let cancelled = false;
     setFlowError('');
+    // Sanitize unquoted cylinder labels like DB[(Text & More)] -> DB[("Text & More")]
+    const sanitizedFlow = flow.replace(/\[\(([^"\]]+)\)\]/g, '[("$1")]');
     const id = `arch_flow_${Date.now()}`;
-    mermaid.render(id, flow)
+    mermaid.render(id, sanitizedFlow)
       .then(({ svg }) => {
         if (!cancelled) setMermaidSvg(svg);
       })
       .catch((err) => {
+        console.error('[Architecture] Mermaid render error:', err);
         if (!cancelled) {
           setMermaidSvg('');
           setFlowError(`Mermaid render error: ${err?.message || 'invalid syntax'}`);

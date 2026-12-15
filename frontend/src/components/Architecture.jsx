@@ -195,6 +195,22 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
 
     defs.appendChild(mask);
     edgePaths.setAttribute('mask', 'url(#edge-label-cutout)');
+
+    // Expand cluster container boxes for extra breathing room
+    svg.querySelectorAll('.cluster').forEach((cluster) => {
+      const rect = cluster.querySelector('rect');
+      if (!rect) return;
+      const padX = 24;
+      const padY = 20;
+      const x = parseFloat(rect.getAttribute('x') || 0);
+      const y = parseFloat(rect.getAttribute('y') || 0);
+      const w = parseFloat(rect.getAttribute('width') || 0);
+      const h = parseFloat(rect.getAttribute('height') || 0);
+      rect.setAttribute('x', x - padX);
+      rect.setAttribute('y', y - padY);
+      rect.setAttribute('width', w + padX * 2);
+      rect.setAttribute('height', h + padY * 2);
+    });
   }, [svgHtml]);
 
   const handleRegenerate = async () => {

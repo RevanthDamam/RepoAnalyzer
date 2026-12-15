@@ -59,12 +59,8 @@ mermaid.initialize({
       stroke: #facc15 !important;
     }
     .edgeLabel rect, .labelBkg {
-      background-color: rgba(11, 11, 20, 0.88) !important;
-      fill: rgba(11, 11, 20, 0.88) !important;
-      rx: 6px;
-      ry: 6px;
-      border-radius: 6px;
-      padding: 2px 6px;
+      background-color: transparent !important;
+      fill: transparent !important;
     }
     .node:hover rect, .node:hover polygon, .node:hover circle {
       stroke: #facc15 !important;
@@ -376,7 +372,55 @@ export const Architecture = ({
   const lastMouse = useRef({ x: 0, y: 0 });
   const didPan = useRef(false);
   const canvasRef = useRef(null);
+  const mermaidRef = useRef(null);
   const prevSelectedRef = useRef(null);
+
+  useEffect(() => {
+    const container = mermaidRef.current;
+    if (!container || !mermaidSvg) return;
+    const svg = container.querySelector('svg');
+    if (!svg) return;
+    const edgePaths = svg.querySelector('.edgePaths');
+    if (!edgePaths) return;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const oldMask = svg.querySelector('#edge-label-cutout');
+    if (oldMask) oldMask.remove();
+
+    const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(svgNS, 'defs'), svg.firstChild);
+    const mask = document.createElementNS(svgNS, 'mask');
+    mask.setAttribute('id', 'edge-label-cutout');
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+
+    const bg = document.createElementNS(svgNS, 'rect');
+    bg.setAttribute('x', '-5000');
+    bg.setAttribute('y', '-5000');
+    bg.setAttribute('width', '20000');
+    bg.setAttribute('height', '20000');
+    bg.setAttribute('fill', 'white');
+    mask.appendChild(bg);
+
+    const svgRect = svg.getBoundingClientRect();
+    const scaleX = svg.viewBox?.baseVal?.width ? svg.viewBox.baseVal.width / svgRect.width : 1;
+    const scaleY = svg.viewBox?.baseVal?.height ? svg.viewBox.baseVal.height / svgRect.height : 1;
+    const vbX = svg.viewBox?.baseVal?.x || 0;
+    const vbY = svg.viewBox?.baseVal?.y || 0;
+
+    svg.querySelectorAll('.edgeLabel').forEach((lbl) => {
+      const r = lbl.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      const hole = document.createElementNS(svgNS, 'rect');
+      hole.setAttribute('x', (r.left - svgRect.left) * scaleX + vbX - 4);
+      hole.setAttribute('y', (r.top - svgRect.top) * scaleY + vbY - 2);
+      hole.setAttribute('width', r.width * scaleX + 8);
+      hole.setAttribute('height', r.height * scaleY + 4);
+      hole.setAttribute('fill', 'black');
+      mask.appendChild(hole);
+    });
+
+    defs.appendChild(mask);
+    edgePaths.setAttribute('mask', 'url(#edge-label-cutout)');
+  }, [mermaidSvg]);
 
   // ── Retrieve repository name dynamically ──
   const repoName = useMemo(() => {
@@ -582,6 +626,7 @@ export const Architecture = ({
               </div>
             ) : mermaidSvg ? (
               <div
+                ref={mermaidRef}
                 className="mermaid-flow-wrapper"
                 style={{
                   position: 'relative',

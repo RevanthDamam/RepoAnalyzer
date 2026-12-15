@@ -122,7 +122,7 @@ Rules:
         if gemini_key:
             import google.generativeai as genai  # type: ignore
             genai.configure(api_key=gemini_key)
-            model = genai.GenerativeModel("gemini-2.0-flash")
+            model = genai.GenerativeModel("gemini-3.8-flash")
             resp = model.generate_content(prompt)
             raw = (resp.text or "").strip()
         else:

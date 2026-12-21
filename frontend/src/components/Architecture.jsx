@@ -3,7 +3,6 @@ import {
   ReactFlow,
   Background,
   Controls,
-  MiniMap,
   Handle,
   Position,
   MarkerType,
@@ -235,6 +234,8 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            colorMode="light"
+            style={{ background: '#FFFDF5' }}
             onNodeClick={(_, node) => setSelectedNodeId((prev) => (prev === node.id ? null : node.id))}
             onPaneClick={() => setSelectedNodeId(null)}
             fitView
@@ -242,7 +243,6 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
           >
             <Background gap={24} size={1.5} color="rgba(17,17,17,0.12)" />
             <Controls />
-            <MiniMap nodeColor="#FFD600" maskColor="rgba(255, 253, 245, 0.7)" />
           </ReactFlow>
         )}
       </div>

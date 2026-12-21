@@ -101,21 +101,34 @@ def require_repo(repo_id: int, session_id: str, db: Session) -> Repository:
         raise HTTPException(status_code=404, detail="Repository not found.")
     return repo
 
-def generate_architecture_flow(repo_name: str, file_paths: list[str], tech_stack: dict) -> str:
-    """Generates a Mermaid flowchart TD diagram describing how the project works using Gemini."""
+def generate_architecture_flow(repo_name: str, file_paths: list[str], tech_stack: dict) -> dict:
+    """Generates a structured JSON IR describing how the project works."""
+    import json
     try:
         files_sample = "\n".join(file_paths[:100])
         prompt = f"""You are a senior software architect.
 Given the repository "{repo_name}", its detected technologies: {tech_stack}, and its file paths:
 {files_sample}
 
-Generate a clean Mermaid `flowchart TD` diagram showing HOW THE PROJECT WORKS (user/client -> frontend/UI -> API/routes -> core services/pipelines -> database/external APIs).
+Return ONLY valid JSON (no markdown fences, no commentary) describing HOW THE PROJECT WORKS with this exact schema:
+{{
+  "groups": [
+    {{"id": "client", "label": "Client / Entry", "accent": "#FFD600"}},
+    {{"id": "api", "label": "API & Routes", "accent": "#F472B6"}},
+    {{"id": "core", "label": "Core Services", "accent": "#84CC16"}},
+    {{"id": "data", "label": "Data & External", "accent": "#A78BFA"}}
+  ],
+  "nodes": [
+    {{"id": "ui", "label": "Web Interface", "file": "App.jsx", "group": "client", "role": "UI"}}
+  ],
+  "edges": [
+    {{"from": "ui", "to": "api_routes", "label": "HTTP requests"}}
+  ]
+}}
 Rules:
-1. Output ONLY valid Mermaid syntax starting with `flowchart TD`. No markdown fences, no explanations.
-2. Group related modules into 3-5 `subgraph` blocks (e.g., Frontend UI, API & Routes, Core Services, Persistence & External).
-3. Use short, clear node labels with filenames in parentheses, e.g. `UI["Workspace UI (App.jsx)"]`.
-4. Use labeled arrows showing data/control flow, e.g. `UI -->|calls API| API`.
-5. Keep it concise (10-18 nodes max) so it is easy to read."""
+1. Include 3 to 5 groups ordered top-to-bottom by execution flow.
+2. Include 8 to 16 key nodes referencing real files from the list above.
+3. Include clear directed edges with short labels (2-4 words)."""
 
         raw = ""
         gemini_key = os.getenv("GEMINI_API_KEY")
@@ -129,16 +142,15 @@ Rules:
             from ..rag.agents import get_groq_client, GROQ_MODEL
             client = get_groq_client()
             if not client:
-                return ""
+                return {}
             resp = client.chat.completions.create(
                 model=GROQ_MODEL,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
-                max_tokens=1200,
+                max_tokens=1400,
             )
             raw = (resp.choices[0].message.content or "").strip()
 
-        # Strip markdown fences if the model included them
         if raw.startswith("```"):
             lines = raw.splitlines()
             if lines[0].startswith("```"):
@@ -146,7 +158,11 @@ Rules:
             if lines and lines[-1].strip() == "```":
                 lines = lines[:-1]
             raw = "\n".join(lines).strip()
-        return raw
+
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict) or "nodes" not in parsed:
+            return {}
+        return parsed
     except Exception as exc:
         print(f"[ArchitectureFlow] Generation failed: {exc}")
         raise RuntimeError(str(exc)) from exc
@@ -259,14 +275,14 @@ def bg_scan_repo_v2(repo_id: int, repo_path: str):
         update_progress("Detecting repository codebase features", 65.0)
         features_dict = detect_repo_features(repo_path, scan_results["files"]) or {}
 
-        # 5. Generate & Store System Architecture Flow (Mermaid)
+        # 5. Generate & Store System Architecture Flow (JSON IR)
         update_progress("Generating system architecture flow", 80.0)
-        flow_mermaid = generate_architecture_flow(
+        flow_json = generate_architecture_flow(
             repo.name or "Repository",
             [f["path"] for f in scan_results["files"][:120]],
             tech_stack,
         )
-        features_dict["architecture_flow"] = flow_mermaid
+        features_dict["architecture_json"] = flow_json
         repo.features = features_dict
         db.commit()
 
@@ -510,7 +526,7 @@ def get_repo_architecture(
     
     return {
         "folder_structure": repo.folder_structure,
-        "architecture_flow": (repo.features or {}).get("architecture_flow", ""),
+        "architecture_json": (repo.features or {}).get("architecture_json"),
         "routes": [{"name": r.name, "path": r.file.path if r.file else "unknown", "lines": f"{r.line_start}-{r.line_end}"} for r in routes],
         "classes": [{"name": c.name, "path": c.file.path if c.file else "unknown", "lines": f"{c.line_start}-{c.line_end}"} for c in classes],
         "dependencies": [{"source": d.from_file_path, "target": d.to_file_path} for d in deps]
@@ -523,22 +539,22 @@ def regenerate_repo_architecture(
     db: Session = Depends(get_db),
     session_id: str = Depends(get_session_id)
 ):
-    """Generates and stores the Mermaid system architecture flow on demand."""
+    """Generates and stores the structured JSON architecture flow on demand."""
     repo = require_repo(repo_id, session_id, db)
     files = db.query(File).filter(File.repo_id == repo_id).all()
     try:
-        flow_mermaid = generate_architecture_flow(
+        flow_json = generate_architecture_flow(
             repo.name or "Repository",
             [f.path for f in files[:120]],
             repo.technologies or {},
         )
     except Exception as exc:
-        return {"architecture_flow": "", "error": str(exc)}
+        return {"architecture_json": None, "error": str(exc)}
     features = dict(repo.features or {})
-    features["architecture_flow"] = flow_mermaid
+    features["architecture_json"] = flow_json
     repo.features = features
     db.commit()
-    return {"architecture_flow": flow_mermaid}
+    return {"architecture_json": flow_json}
 
 @router.get("/api/repositories/{repo_id}/dependencies")
 def get_repo_dependencies(

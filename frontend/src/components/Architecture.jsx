@@ -1,6 +1,135 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Handle,
+  Position,
+  MarkerType,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import dagre from '@dagrejs/dagre';
 import { RefreshCw, GitBranch, ExternalLink, X } from 'lucide-react';
 import { apiFetch } from '../utils/api';
+
+const NODE_W = 240;
+const NODE_H = 88;
+
+const NeoNode = ({ data }) => {
+  const { label, file, role, groupLabel, accent, isSelected, isDimmed } = data;
+  return (
+    <div
+      style={{
+        width: NODE_W,
+        minHeight: NODE_H,
+        padding: '10px 14px',
+        background: isSelected ? '#FFD600' : '#FFFFFF',
+        border: '2px solid #111111',
+        borderRadius: '10px',
+        boxShadow: isSelected ? '4px 4px 0px #6D28D9' : '3px 3px 0px #111111',
+        opacity: isDimmed ? 0.3 : 1,
+        transition: 'opacity 0.2s, background 0.15s, box-shadow 0.15s',
+        cursor: 'pointer',
+      }}
+    >
+      <Handle type="target" position={Position.Top} style={{ background: '#111111', width: 8, height: 8 }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+        {groupLabel && (
+          <span style={{ fontSize: '0.65rem', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', border: '1.5px solid #111111', background: accent || '#FEF3C7' }}>
+            {groupLabel}
+          </span>
+        )}
+        {role && (
+          <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#4B5563' }}>
+            {role}
+          </span>
+        )}
+      </div>
+      <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#111111', marginBottom: '3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {label}
+      </div>
+      {file && (
+        <div className="mono" title={file} style={{ fontSize: '0.72rem', color: '#6D28D9', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {file}
+        </div>
+      )}
+      <Handle type="source" position={Position.Bottom} style={{ background: '#111111', width: 8, height: 8 }} />
+    </div>
+  );
+};
+
+const nodeTypes = { neo: NeoNode };
+
+const buildDagreLayout = (archJson, selectedNodeId) => {
+  if (!archJson?.nodes?.length) return { nodes: [], edges: [] };
+
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: 'TB', nodesep: 65, ranksep: 90, marginx: 40, marginy: 40 });
+
+  const groupMap = {};
+  (archJson.groups || []).forEach((gr) => { groupMap[gr.id] = gr; });
+
+  const connectedSet = new Set();
+  if (selectedNodeId) {
+    connectedSet.add(selectedNodeId);
+    (archJson.edges || []).forEach((e) => {
+      if (e.from === selectedNodeId) connectedSet.add(e.to);
+      if (e.to === selectedNodeId) connectedSet.add(e.from);
+    });
+  }
+
+  archJson.nodes.forEach((n) => g.setNode(n.id, { width: NODE_W, height: NODE_H }));
+  (archJson.edges || []).forEach((e) => {
+    if (g.hasNode(e.from) && g.hasNode(e.to)) g.setEdge(e.from, e.to);
+  });
+
+  dagre.layout(g);
+
+  const nodes = archJson.nodes.map((n) => {
+    const pos = g.node(n.id);
+    const gr = groupMap[n.group] || {};
+    return {
+      id: n.id,
+      type: 'neo',
+      position: { x: pos.x - NODE_W / 2, y: pos.y - NODE_H / 2 },
+      data: {
+        label: n.label,
+        file: n.file,
+        role: n.role,
+        groupLabel: gr.label,
+        accent: gr.accent,
+        isSelected: n.id === selectedNodeId,
+        isDimmed: Boolean(selectedNodeId && !connectedSet.has(n.id)),
+      },
+    };
+  });
+
+  const edges = (archJson.edges || []).map((e, idx) => {
+    const isActive = selectedNodeId && (e.from === selectedNodeId || e.to === selectedNodeId);
+    const dimmed = selectedNodeId && !isActive;
+    return {
+      id: `e_${idx}_${e.from}_${e.to}`,
+      source: e.from,
+      target: e.to,
+      type: 'smoothstep',
+      animated: true,
+      label: e.label || '',
+      style: {
+        stroke: isActive ? '#6D28D9' : '#111111',
+        strokeWidth: isActive ? 2.5 : 2,
+        opacity: dimmed ? 0.2 : 1,
+      },
+      labelStyle: { fill: '#111111', fontWeight: 700, fontSize: 11 },
+      labelBgStyle: { fill: '#FFFDF5', stroke: '#111111', strokeWidth: 1.5, rx: 6, ry: 6 },
+      labelBgPadding: [6, 4],
+      markerEnd: { type: MarkerType.ArrowClosed, color: isActive ? '#6D28D9' : '#111111' },
+    };
+  });
+
+  return { nodes, edges };
+};
 
 export const Architecture = ({ repoId, files, onSelectFile }) => {
   const [archJson, setArchJson] = useState(null);
@@ -8,10 +137,6 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
   const [regenerating, setRegenerating] = useState(false);
   const [error, setError] = useState('');
   const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [edgeCoords, setEdgeCoords] = useState([]);
-
-  const canvasRef = useRef(null);
-  const nodeRefs = useRef({});
 
   useEffect(() => {
     if (!repoId) return;
@@ -52,63 +177,10 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
     }
   };
 
-  // Compute connected nodes for click-to-trace
-  const connectedSet = useMemo(() => {
-    if (!selectedNodeId || !archJson?.edges) return null;
-    const set = new Set([selectedNodeId]);
-    archJson.edges.forEach((e) => {
-      if (e.from === selectedNodeId) set.add(e.to);
-      if (e.to === selectedNodeId) set.add(e.from);
-    });
-    return set;
-  }, [selectedNodeId, archJson]);
-
-  // Measure DOM positions of nodes to draw SVG edges
-  const measureEdges = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !archJson?.edges) {
-      setEdgeCoords([]);
-      return;
-    }
-    const cRect = canvas.getBoundingClientRect();
-    const coords = archJson.edges
-      .map((edge) => {
-        const fromEl = nodeRefs.current[edge.from];
-        const toEl = nodeRefs.current[edge.to];
-        if (!fromEl || !toEl) return null;
-        const fRect = fromEl.getBoundingClientRect();
-        const tRect = toEl.getBoundingClientRect();
-        const sameRow = Math.abs(fRect.top - tRect.top) < 30;
-        if (sameRow) {
-          const leftToRight = fRect.left <= tRect.left;
-          return {
-            ...edge,
-            sameRow: true,
-            x1: (leftToRight ? fRect.right : fRect.left) - cRect.left,
-            y1: fRect.top - cRect.top + fRect.height / 2,
-            x2: (leftToRight ? tRect.left : tRect.right) - cRect.left,
-            y2: tRect.top - cRect.top + tRect.height / 2,
-          };
-        }
-        return {
-          ...edge,
-          sameRow: false,
-          x1: fRect.left - cRect.left + fRect.width / 2,
-          y1: fRect.bottom - cRect.top,
-          x2: tRect.left - cRect.left + tRect.width / 2,
-          y2: tRect.top - cRect.top,
-        };
-      })
-      .filter(Boolean);
-    setEdgeCoords(coords);
-  };
-
-  useLayoutEffect(() => {
-    measureEdges();
-    const ro = new ResizeObserver(measureEdges);
-    if (canvasRef.current) ro.observe(canvasRef.current);
-    return () => ro.disconnect();
-  }, [archJson]);
+  const { nodes, edges } = useMemo(
+    () => buildDagreLayout(archJson, selectedNodeId),
+    [archJson, selectedNodeId]
+  );
 
   const selectedNode = archJson?.nodes?.find((n) => n.id === selectedNodeId);
   const matchedFile = selectedNode?.file && files?.find((f) =>
@@ -144,8 +216,8 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
         </div>
       </div>
 
-      {/* Canvas */}
-      <div className="nb-card" style={{ flex: 1, overflow: 'auto', padding: '32px', background: '#FFFDF5', position: 'relative' }}>
+      {/* Tree Canvas */}
+      <div className="nb-card" style={{ flex: 1, overflow: 'hidden', background: '#FFFDF5' }}>
         {loading ? (
           <div style={{ textAlign: 'center', marginTop: '80px', fontWeight: 700, color: '#6D28D9' }}>
             Loading system flow...
@@ -154,112 +226,24 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
           <div className="nb-card" style={{ maxWidth: '600px', margin: '60px auto', padding: '14px 18px', background: '#FEE2E2', color: '#991B1B', fontWeight: 600 }}>
             {error}
           </div>
-        ) : !archJson?.groups?.length ? (
+        ) : nodes.length === 0 ? (
           <div style={{ textAlign: 'center', marginTop: '80px', color: '#4B5563', fontWeight: 600 }}>
             Click <strong>Generate System Flow</strong> above to build the architecture diagram.
           </div>
         ) : (
-          <div ref={canvasRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '48px', minWidth: '720px' }}>
-            {/* SVG Edges Overlay */}
-            <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 10, overflow: 'visible' }}>
-              <defs>
-                <marker id="nb-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                  <polygon points="0 0, 8 4, 0 8" fill="#111111" />
-                </marker>
-                <marker id="nb-arrow-active" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                  <polygon points="0 0, 8 4, 0 8" fill="#6D28D9" />
-                </marker>
-              </defs>
-              {edgeCoords.map((e, idx) => {
-                const isActive = selectedNodeId && (e.from === selectedNodeId || e.to === selectedNodeId);
-                const dimmed = selectedNodeId && !isActive;
-                const mx = (e.x1 + e.x2) / 2;
-                const my = (e.y1 + e.y2) / 2;
-                const d = e.sameRow
-                  ? `M ${e.x1} ${e.y1} C ${mx} ${e.y1}, ${mx} ${e.y2}, ${e.x2} ${e.y2}`
-                  : `M ${e.x1} ${e.y1} C ${e.x1} ${my}, ${e.x2} ${my}, ${e.x2} ${e.y2}`;
-                return (
-                  <g key={idx} style={{ opacity: dimmed ? 0.18 : 1, transition: 'opacity 0.2s' }}>
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke={isActive ? '#6D28D9' : '#111111'}
-                      strokeWidth={isActive ? 2.6 : 2}
-                      strokeDasharray="6 5"
-                      markerEnd={isActive ? 'url(#nb-arrow-active)' : 'url(#nb-arrow)'}
-                    />
-                    {e.label && (() => {
-                      const pw = Math.max(84, e.label.length * 7 + 20);
-                      return (
-                        <g transform={`translate(${(e.x1 + e.x2) / 2}, ${my})`}>
-                          <rect x={-pw / 2} y="-11" width={pw} height="22" rx="6" fill="#FFFDF5" stroke="#111111" strokeWidth="1.5" />
-                          <text textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="#111111">
-                            {e.label}
-                          </text>
-                        </g>
-                      );
-                    })()}
-                  </g>
-                );
-              })}
-            </svg>
-
-            {/* Layered Groups */}
-            {archJson.groups.map((group) => {
-              const groupNodes = (archJson.nodes || []).filter((n) => n.group === group.id);
-              if (groupNodes.length === 0) return null;
-              return (
-                <div
-                  key={group.id}
-                  className="nb-card"
-                  style={{ padding: '22px', background: '#FFFFFF', position: 'relative', zIndex: 2 }}
-                >
-                  <div style={{ marginBottom: '16px' }}>
-                    <span className="nb-badge" style={{ background: group.accent || '#FFD600', fontSize: '0.8rem' }}>
-                      {group.label}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '36px' }}>
-                    {groupNodes.map((node) => {
-                      const isSelected = node.id === selectedNodeId;
-                      const isConnected = connectedSet ? connectedSet.has(node.id) : true;
-                      return (
-                        <div
-                          key={node.id}
-                          ref={(el) => { nodeRefs.current[node.id] = el; }}
-                          onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
-                          className="nb-card"
-                          style={{
-                            padding: '14px 16px',
-                            cursor: 'pointer',
-                            background: isSelected ? '#FFD600' : '#FFFDF5',
-                            boxShadow: isSelected ? '4px 4px 0px #6D28D9' : '3px 3px 0px #111111',
-                            opacity: isConnected ? 1 : 0.35,
-                            transition: 'opacity 0.2s, transform 0.12s, background 0.15s',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                            <span style={{ fontWeight: 800, fontSize: '0.92rem' }}>{node.label}</span>
-                            {node.role && (
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', border: '1.5px solid #111111', background: '#FFFFFF' }}>
-                                {node.role}
-                              </span>
-                            )}
-                          </div>
-                          {node.file && (
-                            <div className="mono" title={node.file} style={{ fontSize: '0.75rem', color: '#6D28D9', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {node.file}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodeClick={(_, node) => setSelectedNodeId((prev) => (prev === node.id ? null : node.id))}
+            onPaneClick={() => setSelectedNodeId(null)}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
+          >
+            <Background gap={24} size={1.5} color="rgba(17,17,17,0.12)" />
+            <Controls />
+            <MiniMap nodeColor="#FFD600" maskColor="rgba(255, 253, 245, 0.7)" />
+          </ReactFlow>
         )}
       </div>
     </div>

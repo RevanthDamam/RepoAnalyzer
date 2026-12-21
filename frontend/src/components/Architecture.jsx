@@ -78,8 +78,21 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
         if (!fromEl || !toEl) return null;
         const fRect = fromEl.getBoundingClientRect();
         const tRect = toEl.getBoundingClientRect();
+        const sameRow = Math.abs(fRect.top - tRect.top) < 30;
+        if (sameRow) {
+          const leftToRight = fRect.left <= tRect.left;
+          return {
+            ...edge,
+            sameRow: true,
+            x1: (leftToRight ? fRect.right : fRect.left) - cRect.left,
+            y1: fRect.top - cRect.top + fRect.height / 2,
+            x2: (leftToRight ? tRect.left : tRect.right) - cRect.left,
+            y2: tRect.top - cRect.top + tRect.height / 2,
+          };
+        }
         return {
           ...edge,
+          sameRow: false,
           x1: fRect.left - cRect.left + fRect.width / 2,
           y1: fRect.bottom - cRect.top,
           x2: tRect.left - cRect.left + tRect.width / 2,
@@ -160,8 +173,11 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
               {edgeCoords.map((e, idx) => {
                 const isActive = selectedNodeId && (e.from === selectedNodeId || e.to === selectedNodeId);
                 const dimmed = selectedNodeId && !isActive;
+                const mx = (e.x1 + e.x2) / 2;
                 const my = (e.y1 + e.y2) / 2;
-                const d = `M ${e.x1} ${e.y1} C ${e.x1} ${my}, ${e.x2} ${my}, ${e.x2} ${e.y2}`;
+                const d = e.sameRow
+                  ? `M ${e.x1} ${e.y1} C ${mx} ${e.y1}, ${mx} ${e.y2}, ${e.x2} ${e.y2}`
+                  : `M ${e.x1} ${e.y1} C ${e.x1} ${my}, ${e.x2} ${my}, ${e.x2} ${e.y2}`;
                 return (
                   <g key={idx} style={{ opacity: dimmed ? 0.18 : 1, transition: 'opacity 0.2s' }}>
                     <path
@@ -204,7 +220,7 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '36px' }}>
                     {groupNodes.map((node) => {
                       const isSelected = node.id === selectedNodeId;
                       const isConnected = connectedSet ? connectedSet.has(node.id) : true;

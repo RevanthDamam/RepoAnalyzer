@@ -123,3 +123,8 @@ code, pre, .mono {
   background: var(--ink);
   border-radius: 999px;
 }
+
+.react-flow {
+  background-color: #FFFDF5 !important;
+  --xy-background-color-default: #FFFDF5 !important;
+}

@@ -148,7 +148,7 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
         ) : (
           <div ref={canvasRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '48px', minWidth: '720px' }}>
             {/* SVG Edges Overlay */}
-            <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1, overflow: 'visible' }}>
+            <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 10, overflow: 'visible' }}>
               <defs>
                 <marker id="nb-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                   <polygon points="0 0, 8 4, 0 8" fill="#111111" />
@@ -172,14 +172,17 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
                       strokeDasharray="6 5"
                       markerEnd={isActive ? 'url(#nb-arrow-active)' : 'url(#nb-arrow)'}
                     />
-                    {e.label && (
-                      <g transform={`translate(${(e.x1 + e.x2) / 2}, ${my})`}>
-                        <rect x="-54" y="-11" width="108" height="22" rx="6" fill="#FFFDF5" stroke="#111111" strokeWidth="1.5" />
-                        <text textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="#111111">
-                          {e.label}
-                        </text>
-                      </g>
-                    )}
+                    {e.label && (() => {
+                      const pw = Math.max(84, e.label.length * 7 + 20);
+                      return (
+                        <g transform={`translate(${(e.x1 + e.x2) / 2}, ${my})`}>
+                          <rect x={-pw / 2} y="-11" width={pw} height="22" rx="6" fill="#FFFDF5" stroke="#111111" strokeWidth="1.5" />
+                          <text textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="#111111">
+                            {e.label}
+                          </text>
+                        </g>
+                      );
+                    })()}
                   </g>
                 );
               })}
@@ -229,7 +232,7 @@ export const Architecture = ({ repoId, files, onSelectFile }) => {
                             )}
                           </div>
                           {node.file && (
-                            <div className="mono" style={{ fontSize: '0.75rem', color: '#6D28D9', fontWeight: 600 }}>
+                            <div className="mono" title={node.file} style={{ fontSize: '0.75rem', color: '#6D28D9', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {node.file}
                             </div>
                           )}
